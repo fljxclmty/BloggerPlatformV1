@@ -1,59 +1,66 @@
-import { PostInputModel, PostViewModel } from "../models/post-models";
-import { db } from "../../db/in-memory-db";
+import {
+  PostDbModel,
+  PostInputModel,
+  PostViewModel,
+} from "../models/post-models";
 import { blogsRepository } from "../../blogs/repositories/blogs-repository";
+import { client } from "../../db/mongo-db";
+import { ObjectId } from "mongodb";
+
+const getCollection = () => client.db().collection<PostDbModel>("posts");
 
 export const postsRepository = {
-  getAll(): PostViewModel[] {
-    return db.posts;
+  async getAllPosts(): Promise<PostDbModel[]> {
+    const posts = await getCollection().find().toArray();
+    return posts as PostDbModel[];
   },
 
-  getById(id: string): PostViewModel | null {
-    return db.posts.find((d) => d.id === id) ?? null;
+  async getPostById(id: string): Promise<PostDbModel | null> {
+    if (!ObjectId.isValid(id)) return null;
+    const post = await getCollection().findOne({ _id: new ObjectId(id) });
+    return post as PostDbModel;
   },
 
-  create(dto: PostInputModel): PostViewModel {
-    const blog = blogsRepository.getById(Number(dto.blogId));
+  async createPost(data: PostInputModel): Promise<PostDbModel | null> {
+    const blog = await blogsRepository.getBlogById(data.blogId);
 
-    if (!blog) {
-      throw new Error("Blog not found");
-    }
+    if (!blog) return null;
 
-    const newPost: PostViewModel = {
-      id: Date.now().toString(),
-      title: dto.title,
-      shortDescription: dto.shortDescription,
-      content: dto.content,
-      blogId: dto.blogId,
+    const newPost: PostDbModel = {
+      _id: new ObjectId(),
+      title: data.title,
+      shortDescription: data.shortDescription,
+      content: data.content,
+      blogId: data.blogId,
       blogName: blog.name,
+      createdAt: new Date().toISOString(),
     };
 
-    db.posts.push(newPost);
+    await getCollection().insertOne(newPost);
     return newPost;
   },
 
-  update(id: string, dto: PostInputModel): boolean {
-    const post = db.posts.find((d) => d.id === id);
+  async updatePost(id: string, data: PostInputModel): Promise<boolean> {
+    if (!ObjectId.isValid(id)) return false;
 
-    if (!post) {
-      return false;
-    }
-
-    post.title = dto.title;
-    post.shortDescription = dto.shortDescription;
-    post.content = dto.content;
-    post.blogId = dto.blogId;
-
-    return true;
+    const result = await getCollection().updateOne(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          title: data.title,
+          shortDescription: data.shortDescription,
+          content: data.content,
+          blogId: data.blogId,
+        },
+      },
+    );
+    return result.matchedCount === 1;
   },
 
-  delete(id: string): boolean {
-    const index = db.posts.findIndex((v) => v.id === id);
+  async deletePost(id: string): Promise<boolean> {
+    if (!ObjectId.isValid(id)) return false;
 
-    if (index === -1) {
-      return false;
-    }
-
-    db.posts.splice(index, 1);
-    return true;
+    const result = await getCollection().deleteOne({ _id: new ObjectId(id) });
+    return result.deletedCount === 1;
   },
 };

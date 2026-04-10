@@ -5,39 +5,38 @@ import { inputValidationResultMiddleware } from "../../common/input-validation-r
 import { superAdminGuardMiddleware } from "../../common/super-admin-mw";
 import { blogInputValidation } from "../validation/blog-input-validation";
 
-export const blogsRouter = Router({});
+export const blogsRouter = Router();
 
-blogsRouter
-  .get("", blogsHandler.getAllBlogs)
+blogsRouter.get("/", blogsHandler.getAllBlogs);
 
-  .get(
-    "/:id",
-    idValidation,
-    inputValidationResultMiddleware,
-    blogsHandler.getBlogById,
-  )
+blogsRouter.get(
+  "/:id",
+  idValidation,
+  inputValidationResultMiddleware,
+  blogsHandler.getBlogById,
+);
 
-  .post(
-    "",
-    superAdminGuardMiddleware,
-    blogInputValidation,
-    inputValidationResultMiddleware,
-    blogsHandler.createBlog,
-  )
+blogsRouter.post(
+  "/",
+  superAdminGuardMiddleware,
+  blogInputValidation,
+  inputValidationResultMiddleware,
+  blogsHandler.createBlog,
+);
 
-  .put(
-    "/:id",
-    idValidation,
-    superAdminGuardMiddleware,
-    blogInputValidation,
-    inputValidationResultMiddleware,
-    blogsHandler.updateBlog,
-  )
+blogsRouter.put(
+  "/:id",
+  superAdminGuardMiddleware,
+  idValidation,
+  blogInputValidation,
+  inputValidationResultMiddleware,
+  blogsHandler.updateBlog,
+);
 
-  .delete(
-    "/:id",
-    superAdminGuardMiddleware,
-    idValidation,
-    inputValidationResultMiddleware,
-    blogsHandler.deleteBlog,
-  );
+blogsRouter.delete(
+  "/:id",
+  superAdminGuardMiddleware,
+  idValidation,
+  inputValidationResultMiddleware,
+  blogsHandler.deleteBlog,
+);

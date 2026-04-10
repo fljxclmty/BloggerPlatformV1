@@ -5,39 +5,38 @@ import { inputValidationResultMiddleware } from "../../common/input-validation-r
 import { superAdminGuardMiddleware } from "../../common/super-admin-mw";
 import { postInputValidation } from "../validation/post-input-validation";
 
-export const postsRouter = Router({});
+export const postsRouter = Router();
 
-postsRouter
-  .get("", postsHandler.getAllPosts)
+postsRouter.get("/", postsHandler.getAllPosts);
 
-  .get(
-    "/:id",
-    idValidation,
-    inputValidationResultMiddleware,
-    postsHandler.getPostById,
-  )
+postsRouter.get(
+  "/:id",
+  idValidation,
+  inputValidationResultMiddleware,
+  postsHandler.getPostById,
+);
 
-  .post(
-    "",
-    superAdminGuardMiddleware,
-    postInputValidation,
-    inputValidationResultMiddleware,
-    postsHandler.createPost,
-  )
+postsRouter.post(
+  "/",
+  superAdminGuardMiddleware,
+  postInputValidation,
+  inputValidationResultMiddleware,
+  postsHandler.createPost,
+);
 
-  .put(
-    "/:id",
-    idValidation,
-    superAdminGuardMiddleware,
-    postInputValidation,
-    inputValidationResultMiddleware,
-    postsHandler.updatePost,
-  )
+postsRouter.put(
+  "/:id",
+  superAdminGuardMiddleware,
+  idValidation,
+  postInputValidation,
+  inputValidationResultMiddleware,
+  postsHandler.updatePost,
+);
 
-  .delete(
-    "/:id",
-    superAdminGuardMiddleware,
-    idValidation,
-    inputValidationResultMiddleware,
-    postsHandler.deletePost,
-  );
+postsRouter.delete(
+  "/:id",
+  superAdminGuardMiddleware,
+  idValidation,
+  inputValidationResultMiddleware,
+  postsHandler.deletePost,
+);

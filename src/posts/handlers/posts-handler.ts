@@ -1,102 +1,72 @@
+import { PostDbModel, PostViewModel } from "../models/post-models";
 import { Request, Response } from "express";
 import { postsRepository } from "../repositories/posts-repository";
-import { PostInputModel } from "../models/post-models";
-import { blogsRepository } from "../../blogs/repositories/blogs-repository";
 import { HttpStatus } from "../../common/statuses";
-import { createErrorMessages } from "../../common/input-validation-result-mw";
+
+const postMapper = (post: PostDbModel): PostViewModel => {
+  return {
+    id: post._id.toString(),
+    title: post.title,
+    shortDescription: post.shortDescription,
+    content: post.content,
+    blogId: post.blogId,
+    blogName: post.blogName,
+    createdAt: post.createdAt,
+  };
+};
 
 export const postsHandler = {
-  getAllPosts(req: Request, res: Response) {
-    const posts = postsRepository.getAll();
-    res.send(posts);
+  async getAllPosts(req: Request, res: Response) {
+    const posts = await postsRepository.getAllPosts();
+    res.status(HttpStatus.OK).send(posts.map(postMapper));
   },
 
-  createPost(req: Request, res: Response) {
-    const dto: PostInputModel = {
-      title: req.body.title,
-      shortDescription: req.body.shortDescription,
-      content: req.body.content,
-      blogId: req.body.blogId,
-    };
-
-    const blog = blogsRepository.getById(Number(dto.blogId));
-
-    if (!blog) {
-      return res.status(HttpStatus.BadRequest).json(
-        createErrorMessages([
-          {
-            field: "blogId",
-            message: "Blog not found",
-          },
-        ]),
-      );
-    }
-
-    const newPost = postsRepository.create(dto);
-
-    res.status(HttpStatus.Created).json(newPost);
-  },
-
-  getPostById(req: Request, res: Response) {
-    const post = postsRepository.getById(req.params.id as string);
+  async getPostById(req: Request, res: Response) {
+    const post = await postsRepository.getPostById(req.params.id as string);
 
     if (!post) {
-      res
-        .status(HttpStatus.NotFound)
-        .send(
-          createErrorMessages([
-            { field: "id", message: "post does not exist" },
-          ]),
-        );
+      res.sendStatus(HttpStatus.NotFound);
       return;
     }
 
-    res.send(post);
+    res.status(HttpStatus.OK).send(postMapper(post));
   },
 
-  updatePost(req: Request, res: Response) {
-    const id = Number(req.params.id);
+  async createPost(req: Request, res: Response) {
+    const newPost: PostDbModel | null = await postsRepository.createPost(
+      req.body,
+    );
 
-    const existingPost = postsRepository.getById(id.toString());
-
-    if (!existingPost) {
-      return res
-        .status(HttpStatus.NotFound)
-        .send(
-          createErrorMessages([
-            { field: "id", message: "Blog does not exist" },
-          ]),
-        );
+    if (!newPost) {
+      res.sendStatus(HttpStatus.NotFound);
+      return;
     }
 
-    const postData: PostInputModel = {
-      title: req.body.title,
-      shortDescription: req.body.shortDescription,
-      content: req.body.content,
-      blogId: req.body.blogId,
-    };
+    res.status(HttpStatus.Created).send(postMapper(newPost));
+  },
 
-    postsRepository.update(id.toString(), postData);
+  async updatePost(req: Request, res: Response) {
+    const updatedPost = await postsRepository.updatePost(
+      req.params.id as string,
+      req.body,
+    );
+
+    if (!updatedPost) {
+      res.sendStatus(HttpStatus.NotFound);
+      return;
+    }
 
     res.sendStatus(HttpStatus.NoContent);
   },
 
-  deletePost(req: Request, res: Response) {
-    const id = req.params.id as string;
-    const post = postsRepository.getById(id);
+  async deletePost(req: Request, res: Response) {
+    const isDeleted = await postsRepository.deletePost(req.params.id as string);
 
-    if (!post) {
-      res
-        .status(HttpStatus.NotFound)
-        .send(
-          createErrorMessages([
-            { field: "id", message: "Post does not exist" },
-          ]),
-        );
+    if (!isDeleted) {
+      res.sendStatus(HttpStatus.NotFound);
       return;
     }
 
-    postsRepository.delete(id);
     res.sendStatus(HttpStatus.NoContent);
   },
 };

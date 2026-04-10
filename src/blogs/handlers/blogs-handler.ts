@@ -1,91 +1,64 @@
 import { Request, Response } from "express";
+import { BlogDbModel, BlogViewModel } from "../models/blog-models";
+import { HttpStatus } from "../../common/statuses";
 import { blogsRepository } from "../repositories/blogs-repository";
 
-import { db } from "../../db/in-memory-db";
-import { HttpStatus } from "../../common/statuses";
-import { BlogInputModel, BlogViewModel } from "../models/blog-models";
-import { createErrorMessages } from "../../common/input-validation-result-mw";
+const blogMapper = (blog: BlogDbModel): BlogViewModel => {
+  return {
+    id: blog._id.toString(),
+    name: blog.name,
+    description: blog.description,
+    websiteUrl: blog.websiteUrl,
+    createdAt: blog.createdAt,
+    isMembership: blog.isMembership,
+  };
+};
 
 export const blogsHandler = {
-  getAllBlogs(req: Request, res: Response) {
-    const blogs = blogsRepository.getAll();
-    res.send(blogs);
+  async getAllBlogs(req: Request, res: Response) {
+    const blogs = await blogsRepository.getAllBlogs();
+    res.status(HttpStatus.OK).send(blogs.map(blogMapper));
   },
 
-  createBlog(req: Request, res: Response) {
-    const newBlog: BlogViewModel = {
-      id: (db.blogs.length
-        ? +db.blogs[db.blogs.length - 1].id + 1
-        : 1
-      ).toString(),
-      name: req.body.name,
-      description: req.body.description,
-      websiteUrl: req.body.websiteUrl,
-    };
-
-    const blog = blogsRepository.create(newBlog);
-    res.status(HttpStatus.Created).send(blog);
-  },
-
-  getBlogById(req: Request, res: Response) {
-    const blog = blogsRepository.getById(Number(req.params.id));
-
+  async getBlogById(req: Request, res: Response) {
+    const blog = await blogsRepository.getBlogById(req.params.id as string);
     if (!blog) {
-      res
-        .status(HttpStatus.NotFound)
-        .send(
-          createErrorMessages([
-            { field: "id", message: "Blog does not exist" },
-          ]),
-        );
+      res.sendStatus(HttpStatus.NotFound);
       return;
     }
 
-    res.send(blog);
+    res.status(HttpStatus.OK).send(blogMapper(blog));
   },
 
-  updateBlog(req: Request, res: Response) {
-    const id = Number(req.params.id);
-
-    const existingBlog = blogsRepository.getById(id);
-
-    if (!existingBlog) {
-      return res
-        .status(HttpStatus.NotFound)
-        .send(
-          createErrorMessages([
-            { field: "id", message: "Blog does not exist" },
-          ]),
-        );
-    }
-
-    const blogData: BlogInputModel = {
-      name: req.body.name,
-      description: req.body.description,
-      websiteUrl: req.body.websiteUrl,
-    };
-
-    blogsRepository.update(id, blogData);
-
-    res.sendStatus(HttpStatus.NoContent);
+  async createBlog(req: Request, res: Response) {
+    const newBlog = await blogsRepository.createBlog(req.body);
+    res.status(HttpStatus.Created).send(blogMapper(newBlog));
   },
 
-  deleteBlog(req: Request, res: Response) {
-    const id = req.params.id;
-    const blog = blogsRepository.getById(Number(id));
-
-    if (!blog) {
-      res
-        .status(HttpStatus.NotFound)
-        .send(
-          createErrorMessages([
-            { field: "id", message: "Blog does not exist" },
-          ]),
-        );
+  async updateBlog(req: Request, res: Response) {
+    const updatedBlog = await blogsRepository.updateBlog(
+      req.params.id as string,
+      req.body,
+    );
+    if (!updatedBlog) {
+      res.sendStatus(HttpStatus.NotFound);
+      return;
+    } else {
+      res.sendStatus(HttpStatus.NoContent);
       return;
     }
+  },
 
-    blogsRepository.delete(Number(id));
-    res.sendStatus(HttpStatus.NoContent);
+  async deleteBlog(req: Request, res: Response) {
+    const deletedBlog = await blogsRepository.deleteBlog(
+      req.params.id as string,
+    );
+    if (!deletedBlog) {
+      res.sendStatus(HttpStatus.NotFound);
+      return;
+    } else {
+      res.sendStatus(HttpStatus.NoContent);
+      return;
+    }
   },
 };
