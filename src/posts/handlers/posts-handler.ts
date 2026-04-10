@@ -1,72 +1,68 @@
-import { PostDbModel, PostViewModel } from "../models/post-models";
 import { Request, Response } from "express";
-import { postsRepository } from "../repositories/posts-repository";
 import { HttpStatus } from "../../common/statuses";
-
-const postMapper = (post: PostDbModel): PostViewModel => {
-  return {
-    id: post._id.toString(),
-    title: post.title,
-    shortDescription: post.shortDescription,
-    content: post.content,
-    blogId: post.blogId,
-    blogName: post.blogName,
-    createdAt: post.createdAt,
-  };
-};
+import { postsService } from "../application/posts-service";
+import {PaginatorPostViewModel, PostViewModel} from "../models/post-models";
+import {postsQueryRepository} from "../repositories/posts-query-repository";
 
 export const postsHandler = {
-  async getAllPosts(req: Request, res: Response) {
-    const posts = await postsRepository.getAllPosts();
-    res.status(HttpStatus.OK).send(posts.map(postMapper));
-  },
+    async createPost(req: Request, res: Response) {
+        try {
+            const newPost = await postsService.createPost(req.body);
+            res.status(HttpStatus.Created).send(newPost);
+        } catch (e) {
+            console.error(e);
+            res.sendStatus(HttpStatus.InternalServerError);
+        }
+    },
 
-  async getPostById(req: Request, res: Response) {
-    const post = await postsRepository.getPostById(req.params.id as string);
+    async updatePost(req: Request, res: Response) {
+        try {
+            const isUpdated = await postsService.updatePost(req.params.id as string, req.body);
+            return isUpdated
+                ? res.sendStatus(HttpStatus.NoContent)
+                : res.sendStatus(HttpStatus.NotFound);
+        } catch (e) {
+            console.error(e);
+            res.sendStatus(HttpStatus.InternalServerError);
+        }
+    },
 
-    if (!post) {
-      res.sendStatus(HttpStatus.NotFound);
-      return;
-    }
+    async deletePost(req: Request, res: Response) {
+        try {
+            const isDeleted = await postsService.deletePost(req.params.id as string);
+            return isDeleted
+                ? res.sendStatus(HttpStatus.NoContent)
+                : res.sendStatus(HttpStatus.NotFound);
+        } catch (e) {
+            console.error(e);
+            res.sendStatus(HttpStatus.InternalServerError);
+        }
+    },
 
-    res.status(HttpStatus.OK).send(postMapper(post));
-  },
+    async getAllPosts(req: Request, res: Response) {
+        try {
+            const postsWithPaging: PaginatorPostViewModel =
+                await postsQueryRepository.getAllPosts(req.query);
+            res.status(HttpStatus.OK).send(postsWithPaging);
+        } catch (e) {
+            console.error(e);
+            res.sendStatus(HttpStatus.InternalServerError);
+        }
+    },
 
-  async createPost(req: Request, res: Response) {
-    const newPost: PostDbModel | null = await postsRepository.createPost(
-      req.body,
-    );
+    async getPostById(req: Request, res: Response) {
+        try {
+            const post: PostViewModel | null = await postsQueryRepository.getPostById(
+                req.params.id as string,
+            );
+            return post
+                ? res.status(HttpStatus.OK).send(post)
+                : res.sendStatus(HttpStatus.NotFound);
+        } catch (e) {
+            console.error(e);
+            res.sendStatus(HttpStatus.InternalServerError);
+        }
+    },
 
-    if (!newPost) {
-      res.sendStatus(HttpStatus.NotFound);
-      return;
-    }
 
-    res.status(HttpStatus.Created).send(postMapper(newPost));
-  },
-
-  async updatePost(req: Request, res: Response) {
-    const updatedPost = await postsRepository.updatePost(
-      req.params.id as string,
-      req.body,
-    );
-
-    if (!updatedPost) {
-      res.sendStatus(HttpStatus.NotFound);
-      return;
-    }
-
-    res.sendStatus(HttpStatus.NoContent);
-  },
-
-  async deletePost(req: Request, res: Response) {
-    const isDeleted = await postsRepository.deletePost(req.params.id as string);
-
-    if (!isDeleted) {
-      res.sendStatus(HttpStatus.NotFound);
-      return;
-    }
-
-    res.sendStatus(HttpStatus.NoContent);
-  },
 };

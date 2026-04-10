@@ -1,23 +1,32 @@
+import express from "express";
 import { setupApp } from "./setup-app";
-import { runDb } from "./db/mongo-db";
 import dotenv from "dotenv";
-import express, { Express } from "express";
+import { runDb } from "./db/mongo-db";
 
 dotenv.config();
 
-const app: Express = express();
-setupApp(app);
+const bootstrap = async () => {
+  const app = express();
 
-const startApp = async () => {
+  setupApp(app);
+
   await runDb();
 
-  if (process.env.NODE_ENV !== "test") {
-    app.listen(process.env.PORT || 3003, () => {
-      console.log(`Server is running on port ${process.env.PORT || 3003}`);
-    });
-  }
+  const server = app.listen(Number(process.env.PORT) || 3000, "0.0.0.0", () => {
+    console.log(`App listening on port ${process.env.PORT || 3000}`);
+    console.log(
+        `Server running at http://localhost:${process.env.PORT || 3000}`,
+    );
+  });
+
+  server.on("error", (error: any) => {
+    console.error("Server error:", error);
+    if (error.code === "EADDRINUSE") {
+      console.error(`Port ${process.env.PORT} is already in use`);
+    }
+  });
+
+  return server;
 };
 
-startApp().catch(console.dir);
-
-export default app;
+bootstrap().catch(console.dir);

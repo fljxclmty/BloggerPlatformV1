@@ -1,64 +1,109 @@
+import {blogsService} from "../application/blogs-service";
+import {HttpStatus} from "../../common/statuses";
 import { Request, Response } from "express";
-import { BlogDbModel, BlogViewModel } from "../models/blog-models";
-import { HttpStatus } from "../../common/statuses";
-import { blogsRepository } from "../repositories/blogs-repository";
-
-const blogMapper = (blog: BlogDbModel): BlogViewModel => {
-  return {
-    id: blog._id.toString(),
-    name: blog.name,
-    description: blog.description,
-    websiteUrl: blog.websiteUrl,
-    createdAt: blog.createdAt,
-    isMembership: blog.isMembership,
-  };
-};
+import {blogsQueryRepository} from "../repositories/blogs-query-repository";
+import {BlogViewModel, PaginatorBlogViewModel} from "../models/blog-models";
 
 export const blogsHandler = {
-  async getAllBlogs(req: Request, res: Response) {
-    const blogs = await blogsRepository.getAllBlogs();
-    res.status(HttpStatus.OK).send(blogs.map(blogMapper));
-  },
-
-  async getBlogById(req: Request, res: Response) {
-    const blog = await blogsRepository.getBlogById(req.params.id as string);
-    if (!blog) {
-      res.sendStatus(HttpStatus.NotFound);
-      return;
-    }
-
-    res.status(HttpStatus.OK).send(blogMapper(blog));
-  },
-
   async createBlog(req: Request, res: Response) {
-    const newBlog = await blogsRepository.createBlog(req.body);
-    res.status(HttpStatus.Created).send(blogMapper(newBlog));
+    try {
+      const newBlog = await blogsService.createBlog(req.body);
+      res.status(HttpStatus.Created).send(newBlog);
+    } catch (e) {
+      console.error(e);
+      res.sendStatus(HttpStatus.InternalServerError);
+    }
+  },
+
+  async createPostForSpecificBlog(req: Request, res: Response) {
+    try {
+      const blog = await blogsQueryRepository.getBlogById(req.params.blogId as string);
+      if (!blog) {
+        return res.sendStatus(HttpStatus.NotFound); // Вернет 404, как хочет тест
+      }
+
+      const newPostForTheBlog = await blogsService.createPostForSpecificBlog(
+          req.params.blogId as string,
+          req.body,
+      );
+
+      res.status(HttpStatus.Created).send(newPostForTheBlog);
+    } catch (e) {
+      console.error(e);
+      res.sendStatus(HttpStatus.InternalServerError);
+    }
   },
 
   async updateBlog(req: Request, res: Response) {
-    const updatedBlog = await blogsRepository.updateBlog(
-      req.params.id as string,
-      req.body,
-    );
-    if (!updatedBlog) {
-      res.sendStatus(HttpStatus.NotFound);
-      return;
-    } else {
-      res.sendStatus(HttpStatus.NoContent);
-      return;
+    try {
+      const isUpdated = await blogsService.updateBlog(req.params.id as string, req.body);
+      return isUpdated
+          ? res.sendStatus(HttpStatus.NoContent)
+          : res.sendStatus(HttpStatus.NotFound);
+    } catch (e) {
+      console.error(e);
+      res.sendStatus(HttpStatus.InternalServerError);
     }
   },
 
   async deleteBlog(req: Request, res: Response) {
-    const deletedBlog = await blogsRepository.deleteBlog(
-      req.params.id as string,
-    );
-    if (!deletedBlog) {
-      res.sendStatus(HttpStatus.NotFound);
-      return;
-    } else {
-      res.sendStatus(HttpStatus.NoContent);
-      return;
+    try {
+      const isDeleted = await blogsService.deleteBlog(req.params.id as string);
+      return isDeleted
+          ? res.sendStatus(HttpStatus.NoContent)
+          : res.sendStatus(HttpStatus.NotFound);
+    } catch (e) {
+      console.error(e);
+      res.sendStatus(HttpStatus.InternalServerError);
     }
   },
+
+  async getAllBlogs(req: Request, res: Response) {
+    try {
+      const blogsWithPaging: PaginatorBlogViewModel  =
+          await blogsQueryRepository.getAllBlogs(req.query);
+      res.status(HttpStatus.OK).send(blogsWithPaging);
+    } catch (e) {
+      console.error(e);
+      res.sendStatus(HttpStatus.InternalServerError);
+    }
+  },
+
+  async getAllPostsForBlogById(req: Request, res: Response) {
+    try {
+      const blog = await blogsQueryRepository.getBlogById(req.params.blogId as string);
+
+      if (!blog) {
+        return res.sendStatus(HttpStatus.NotFound);
+      }
+
+      const postsWithPaging = await blogsQueryRepository.getAllPostsForBlogById(
+          req.params.blogId as string,
+          req.query,
+      );
+
+      res.status(HttpStatus.OK).send(postsWithPaging);
+    } catch (e) {
+      console.error(e);
+      res.sendStatus(HttpStatus.InternalServerError);
+    }
+  },
+
+  async getBlogById(req: Request, res: Response) {
+    try {
+      const blog: BlogViewModel | null = await blogsQueryRepository.getBlogById(
+          req.params.id as string,
+      );
+      return blog
+          ? res.status(HttpStatus.OK).send(blog)
+          : res.sendStatus(HttpStatus.NotFound);
+    } catch (e) {
+      console.error(e);
+      res.sendStatus(HttpStatus.InternalServerError);
+    }
+  },
+
+
+
+
 };
